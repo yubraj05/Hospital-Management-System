@@ -1,82 +1,28 @@
-# Hospital Triage & Patient Management System
+# Simplified C Version (Viva-Friendly) + Desktop GUI
 
-A lightweight **Hospital Triage & Patient Management System** built in **C (C11)** with a **Python (`Tkinter`) Desktop GUI** and an **interactive Terminal CLI**.
+This folder (`simple_c_version/`) has **all the same features and bug fixes** as the main C project, written with simpler, easier-to-explain logic for a SEM 3 viva—and includes its own standalone **Python `Tkinter` GUI**.
 
-The system automates emergency prioritization using symptom-based severity assessment, prevents duplicate waiting-queue check-ins, tracks prescriptions and follow-up dates, and persists all patient records across runs.
+## Files
+* `hospital.h` — Structs (`Patient`, `HistoryStack`, `TriageQueue`, `SymptomInfo`) and function declarations.
+* `hospital.c` — Clean implementations of the **Singly Linked List**, **LIFO Stack**, **Min-Heap**, duplicate check-in guard, and `patients.dat` file save/load.
+* `main.c` — Terminal CLI (`hospital_triage.exe`) for the **Patient Portal** and **Admin / Staff Panel**.
+* `api.c` — Simple `--api` JSON bridge (`hospital_gui_core.exe`) used by `gui.py`.
+* `gui.py` — Standalone `Tkinter` desktop GUI for this simplified C backend.
 
----
-
-## Features
-
-### Patient Portal
-* **Self Check-In:** Enter Name, Age, and select from 10 plain-language symptoms/conditions (no manual ID or vitals entry required).
-* **Auto Registration ID & Severity:** Automatically assigns sequential IDs (`1001`, `1002`, ...) and classifies priority (`CRITICAL`, `HIGH`, `NORMAL`).
-* **Duplicate Prevention & Re-Check-In:** Blocks duplicate check-ins while a patient (matching normalized name + age) is already waiting, and cleanly re-queues returning attended patients under their existing ID.
-* **Personal ID Lookup:** Enter a Registration ID to view a patient-only dashboard with:
-  * Current status & live queue position
-  * Doctor's prescription / note
-  * Last attended timestamp & next visit date
-  * Full visit & prescription history
-
-### Admin / Staff Panel
-* **Attend Next Patient:** Calls the highest-urgency waiting patient from the priority queue, stamps `last_attended`, and records prescription + next visit date.
-* **View Waiting Queue:** Displays waiting patients in exact priority + FCFS service order.
-* **Manage Patient (Search by ID or Name):**
-  * View full details & history
-  * Add/update prescription or set next visit date *(automatically marks a waiting patient as `Attended`)*
-  * Explicitly mark as `Attended`
-  * Escalate urgency (`CRITICAL` / `HIGH`)
-  * Undo last note (automatically restores previous prescription if needed)
-  * Discharge / remove patient record
-
----
-
-## Project Structure
-
-| File | Purpose |
-|---|---|
-| `hospital.h` | Shared header with constants, structs (`Patient`, `HistoryStack`, `TriageQueue`, `SymptomInfo`), and prototypes |
-| `hospital.c` | Core C backend: Linked List, LIFO History Stack, Min-Heap Priority Queue, duplicate check-in guard, and `patients.dat` binary I/O |
-| `main.c` | Standalone interactive Terminal CLI |
-| `api.c` | Stateless `--api <command>` JSON bridge used by the Python GUI |
-| `gui.py` | Python `Tkinter` / `ttk` desktop GUI (`Patient Portal` + `Admin / Staff Panel`) |
-| `hospital.exe` | Compiled Terminal CLI (`main.c` + `hospital.c`) |
-| `hospital_core.exe` | Compiled GUI backend (`api.c` + `hospital.c`) |
-| `patients.dat` | Binary runtime data file created/updated automatically |
-| `Hospital_Triage_Project_Documentation.pdf` | Detailed project report (files, problem statement, objectives, flowchart, and data structures) |
-
----
-
-## Requirements
-
-* **C Compiler:** `gcc` (MinGW or GCC supporting C11)
-* **Python:** Python 3.x with built-in `tkinter` *(no third-party `pip` packages required)*
-
----
+## What Was Simplified (Without Losing Features or Safety)
+1. **Fixed-size heap array (`Patient *heap[200]`):** Removes `malloc` + `realloc` heap resizing and `freeTriageQueue`.
+2. **Simple selection sort on a local array (`getSortedWaiting`):** Replaces temporary heap cloning (`memcpy` + `malloc`) for `findQueuePosition` and `showWaitingQueue`.
+3. **`fgets` + `sscanf` (`getNumber` / `getText`):** Replaces `strtol` + `endptr` pointer math while still preventing invalid input bugs and `EOF` infinite loops.
 
 ## Build & Run
-
-### 1. Run the Desktop GUI (Recommended)
-Compile the GUI backend (if not already built) and launch `gui.py`:
 ```powershell
-gcc -Wall -Wextra -Wpedantic -std=c11 api.c hospital.c -o hospital_core.exe
+cd simple_c_version
+
+# Run Desktop GUI
+gcc -Wall -Wextra -Wpedantic -std=c11 api.c hospital.c -o hospital_gui_core.exe
 python gui.py
+
+# Or run Terminal CLI
+gcc -Wall -Wextra -Wpedantic -std=c11 main.c hospital.c -o hospital_triage.exe
+.\hospital_triage.exe
 ```
-
-### 2. Run the Terminal CLI
-Compile and run `hospital.exe`:
-```powershell
-gcc -Wall -Wextra -Wpedantic -std=c11 main.c hospital.c -o hospital.exe
-.\hospital.exe
-```
-
-> **Note:** Both interfaces read and write the same `patients.dat` file—avoid keeping both open and modifying records at the same time.
-
----
-
-## Data Structures Used
-
-* **Binary Min-Heap (`TriageQueue`):** Priority queue ordered by `(priority, arrival_order)` supporting `O(log n)` enqueue, extract-min, and decrease-key escalation.
-* **Singly Linked List (`Patient *records`):** Master record list for waiting and attended patients with ID/name search and discharge removal.
-* **LIFO Array Stack (`HistoryStack`):** Per-patient note and prescription audit trail (`MAX_HISTORY = 20`) with `O(1)` push/pop undo.
-* **Static Lookup Array (`SYMPTOM_CATALOG`):** `O(1)` mapping from symptom code (`1–10`) to clinical label and severity tier.

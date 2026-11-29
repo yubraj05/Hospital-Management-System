@@ -14,12 +14,11 @@ PRIORITY_COLORS = {
 
 
 def find_backend_exe() -> str:
-    for name in ("hospital_core.exe", "hospital.exe"):
-        path = os.path.join(BASE_DIR, name)
-        if os.path.exists(path):
-            return path
+    path = os.path.join(BASE_DIR, "hospital_gui_core.exe")
+    if os.path.exists(path):
+        return path
     raise FileNotFoundError(
-        "Backend executable not found. Compile with: gcc main.c hospital.c -o hospital_core.exe"
+        "hospital_gui_core.exe not found. Compile with: gcc api.c hospital.c -o hospital_gui_core.exe"
     )
 
 
@@ -48,7 +47,7 @@ class HospitalBackend:
 class HospitalAppGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("Hospital Triage & Patient Management System")
+        self.root.title("Hospital Triage System (Simple C + Tkinter GUI)")
         self.root.geometry("1160x720")
         self.root.minsize(980, 640)
         self.root.configure(bg="#F4F7FA")
@@ -107,11 +106,7 @@ class HospitalAppGUI:
             foreground="#64748B",
             font=("Segoe UI", 9),
         )
-        style.configure(
-            "Primary.TButton",
-            font=("Segoe UI", 10, "bold"),
-            padding=(12, 6),
-        )
+        style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(12, 6))
         style.configure("Action.TButton", font=("Segoe UI", 9), padding=(8, 5))
         style.configure("Treeview", rowheight=28, font=("Segoe UI", 9))
         style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"))
@@ -127,14 +122,14 @@ class HospitalAppGUI:
         ).pack(anchor="w")
         ttk.Label(
             left,
-            text="Automated Priority Triage  |  Patient Self Check-In  |  Staff Management",
+            text="Simplified C Backend  |  Patient Self Check-In  |  Staff Management",
             style="HeaderSub.TLabel",
         ).pack(anchor="w")
 
         self.stats_var = tk.StringVar(value="Waiting: 0  |  Attended: 0  |  Total: 0")
-        ttk.Label(
-            header, textvariable=self.stats_var, style="HeaderSub.TLabel"
-        ).pack(side="right", anchor="center")
+        ttk.Label(header, textvariable=self.stats_var, style="HeaderSub.TLabel").pack(
+            side="right", anchor="center"
+        )
 
     def _build_notebook(self) -> None:
         self.notebook = ttk.Notebook(self.root)
@@ -158,7 +153,6 @@ class HospitalAppGUI:
         self.patient_tab.columnconfigure(1, weight=1)
         self.patient_tab.rowconfigure(0, weight=1)
 
-        # --- Left Card: Check-In ---
         checkin_card = ttk.Frame(self.patient_tab, style="Card.TFrame", padding=16)
         checkin_card.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
 
@@ -197,7 +191,7 @@ class HospitalAppGUI:
         self.symptom_var = tk.IntVar(value=self.symptoms[0]["code"] if self.symptoms else 1)
 
         for sym in self.symptoms:
-            rb = tk.Radiobutton(
+            tk.Radiobutton(
                 sym_frame,
                 text=f"{sym['code']}. {sym['label']}",
                 variable=self.symptom_var,
@@ -207,8 +201,7 @@ class HospitalAppGUI:
                 activebackground="#FFFFFF",
                 font=("Segoe UI", 9),
                 anchor="w",
-            )
-            rb.pack(fill="x", pady=1)
+            ).pack(fill="x", pady=1)
 
         ttk.Button(
             checkin_card,
@@ -283,7 +276,6 @@ class HospitalAppGUI:
             justify="left",
         ).pack(fill="x", pady=(0, 10))
 
-        # Patient-specific dropdown selector (shown only when a patient is loaded)
         view_bar = ttk.Frame(lookup_card, style="Card.TFrame", borderwidth=0)
         view_bar.pack(fill="x", pady=(0, 8))
         ttk.Label(view_bar, text="Select View:", style="CardText.TLabel").pack(
@@ -402,19 +394,14 @@ class HospitalAppGUI:
         mode = self.patient_view_var.get()
         if mode == "Current Status & Doctor Prescription":
             content = (
-                f"Current Status\n"
-                f"  {status_text}\n\n"
-                f"Doctor Prescription / Note\n"
-                f"  {rx}\n"
+                f"Current Status\n  {status_text}\n\n"
+                f"Doctor Prescription / Note\n  {rx}\n"
             )
         elif mode == "Last Attended & Next Visit Date":
             content = (
-                f"Last Attended\n"
-                f"  {last_att}\n\n"
-                f"Next Visit Date\n"
-                f"  {next_v}\n\n"
-                f"Doctor Prescription / Note\n"
-                f"  {rx}\n"
+                f"Last Attended\n  {last_att}\n\n"
+                f"Next Visit Date\n  {next_v}\n\n"
+                f"Doctor Prescription / Note\n  {rx}\n"
             )
         elif mode == "Full Visit & Prescription History":
             logs = p.get("history", [])
@@ -470,7 +457,6 @@ class HospitalAppGUI:
         main_split = ttk.Panedwindow(self.admin_tab, orient="horizontal")
         main_split.pack(fill="both", expand=True)
 
-        # --- Left Pane: Queue & All Records ---
         left_pane = ttk.Frame(main_split, padding=(0, 0, 6, 0))
         main_split.add(left_pane, weight=3)
 
@@ -495,7 +481,6 @@ class HospitalAppGUI:
             widths=(70, 145, 45, 210, 85, 85),
         )
 
-        # --- Right Pane: Manage Selected Patient ---
         right_pane = ttk.Frame(main_split, style="Card.TFrame", padding=14)
         main_split.add(right_pane, weight=2)
 
@@ -627,16 +612,14 @@ class HospitalAppGUI:
         self._populate_all_tree()
 
         target_id = select_id or (self.selected_patient["id"] if self.selected_patient else None)
-        found = next((p for p in self.all_patients if p["id"] == target_id), None)
-        self.selected_patient = found
+        self.selected_patient = next((p for p in self.all_patients if p["id"] == target_id), None)
         self._render_admin_detail()
 
         if self.active_portal_patient:
-            refreshed_portal = next(
+            self.active_portal_patient = next(
                 (p for p in self.all_patients if p["id"] == self.active_portal_patient["id"]),
                 None,
             )
-            self.active_portal_patient = refreshed_portal
             self._render_portal_view()
 
     def _populate_queue_tree(self) -> None:
@@ -685,11 +668,7 @@ class HospitalAppGUI:
             )
             return
 
-        status = (
-            "Attended"
-            if p["is_treated"]
-            else f"Waiting (#{p['queue_pos']} in queue)"
-        )
+        status = "Attended" if p["is_treated"] else f"Waiting (#{p['queue_pos']} in queue)"
         detail = (
             f"Reg ID        : {p['id']}\n"
             f"Name          : {p['name']} (Age {p['age']})\n"
@@ -739,21 +718,15 @@ class HospitalAppGUI:
             font=("Segoe UI", 9),
         ).pack(anchor="w", pady=(2, 12))
 
-        tk.Label(dialog, text="Doctor Prescription / Note (optional):", bg="#FFFFFF").pack(
-            anchor="w"
-        )
+        tk.Label(dialog, text="Doctor Prescription / Note (optional):", bg="#FFFFFF").pack(anchor="w")
         rx_var = tk.StringVar()
-        ttk.Entry(dialog, textvariable=rx_var, font=("Segoe UI", 10)).pack(
-            fill="x", pady=(3, 10)
-        )
+        ttk.Entry(dialog, textvariable=rx_var, font=("Segoe UI", 10)).pack(fill="x", pady=(3, 10))
 
         tk.Label(dialog, text="Next Visit Date (e.g. 05-12-2026, optional):", bg="#FFFFFF").pack(
             anchor="w"
         )
         date_var = tk.StringVar()
-        ttk.Entry(dialog, textvariable=date_var, font=("Segoe UI", 10)).pack(
-            fill="x", pady=(3, 16)
-        )
+        ttk.Entry(dialog, textvariable=date_var, font=("Segoe UI", 10)).pack(fill="x", pady=(3, 16))
 
         def confirm() -> None:
             try:

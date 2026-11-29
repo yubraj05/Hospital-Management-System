@@ -2,22 +2,26 @@
 #define HOSPITAL_H
 
 #define MAX_HISTORY 20
-#define NAME_LEN 50
+#define MAX_QUEUE   200
+#define NAME_LEN    50
 #define SYMPTOM_LEN 50
-#define LOG_LEN 128
-#define DATE_LEN 32
+#define LOG_LEN     128
+#define DATE_LEN    32
 
+// Lower number = higher urgency
 typedef enum {
     CRITICAL = 1,
-    HIGH = 2,
-    NORMAL = 3
+    HIGH     = 2,
+    NORMAL   = 3
 } Priority;
 
+// Array-based LIFO stack for one patient's notes
 typedef struct {
     char logs[MAX_HISTORY][LOG_LEN];
     int top;
 } HistoryStack;
 
+// Singly linked list node for one patient
 typedef struct Patient {
     int id;
     char name[NAME_LEN];
@@ -25,74 +29,63 @@ typedef struct Patient {
     char symptom[SYMPTOM_LEN];
     Priority priority;
     long arrival_order;
-    int is_treated;                  // 0 = Waiting, 1 = Attended
-    char last_attended[DATE_LEN];    // Timestamp of last attendance
-    char next_visit[DATE_LEN];       // Follow-up date set by doctor
-    char prescription[LOG_LEN];      // Latest doctor prescription/note
+    int is_treated;                 // 0 = Waiting, 1 = Attended
+    char last_attended[DATE_LEN];
+    char next_visit[DATE_LEN];
+    char prescription[LOG_LEN];
     HistoryStack history;
     struct Patient *next;
 } Patient;
 
+// Lookup table entry for symptom -> priority
 typedef struct {
     int code;
     const char *label;
     Priority priority;
 } SymptomInfo;
 
+// Fixed-size Min-Heap priority queue of Patient pointers
 typedef struct {
-    Patient **heap;
+    Patient *heap[MAX_QUEUE];
     int size;
-    int capacity;
 } TriageQueue;
 
-typedef enum {
-    CHECKIN_ERROR = 0,
-    CHECKIN_NEW = 1,
-    CHECKIN_REQUEUED = 2,
-    CHECKIN_DUPLICATE_WAITING = -1
-} CheckInResult;
+// Helper & Symptom functions
+const char* priorityText(Priority p);
+void stampCurrentTime(char *buf, int size);
+void trimSpaces(char *str);
+void showSymptomMenu(void);
+const SymptomInfo* getSymptom(int choice);
 
-// --- Records, History Stack & Persistence ---
-const char* priorityLabel(Priority p);
-void getCurrentTimestamp(char *buf, int size);
+// Linked List & History Stack functions
 Patient* createPatient(int id, const char *name, int age, const char *symptom,
                        Priority p, long arrival_order);
-void insertPatientRecord(Patient **head, Patient *new_patient);
-Patient* findPatientById(Patient *head, int id);
-Patient* findPatientByNameAndAge(Patient *head, const char *name, int age);
-int findPatientsByName(Patient *head, const char *query, Patient **matches, int max_matches);
-CheckInResult registerOrRequeuePatient(Patient **records, TriageQueue *tq,
-                                       int *next_id, long *arrival_counter,
-                                       const char *name, int age,
-                                       const SymptomInfo *info, Patient **out_patient);
-int removePatientRecord(Patient **head, int id);
-void displayAllPatients(const Patient *head);
+void addPatientToList(Patient **head, Patient *p);
+Patient* findById(Patient *head, int id);
+Patient* findByNameAndAge(Patient *head, const char *name, int age);
+int searchByName(Patient *head, const char *query, Patient *matches[], int max_matches);
+int deletePatientFromList(Patient **head, int id);
+void showAllPatients(const Patient *head);
+void freePatientList(Patient **head);
 
-void pushHistory(Patient *p, const char *note);
-int popHistory(Patient *p, char *removed_note);
-void recordDoctorNote(Patient *p, const char *note);
-void syncPrescriptionAfterUndo(Patient *p, const char *undone);
-void printPatientHistory(const Patient *p);
+void pushNote(Patient *p, const char *note);
+int popNote(Patient *p, char *removed_note);
+void savePrescriptionNote(Patient *p, const char *note);
+void showHistory(const Patient *p);
 
-int saveRecordsToFile(const Patient *head, const char *filename);
-int loadRecordsFromFile(Patient **head, const char *filename,
-                        int *max_id_out, long *max_arrival_out);
-void freeAllRecords(Patient **head);
+// Min-Heap Triage Queue functions
+void initQueue(TriageQueue *tq);
+int addToQueue(TriageQueue *tq, Patient *p);
+Patient* popNextPatient(TriageQueue *tq);
+int markAttended(TriageQueue *tq, Patient *p);
+int escalateUrgency(TriageQueue *tq, int id, Priority new_p);
+int removeFromQueue(TriageQueue *tq, int id);
+int findQueuePosition(const TriageQueue *tq, int id);
+int getSortedWaiting(const TriageQueue *tq, Patient *out[]);
+void showWaitingQueue(const TriageQueue *tq);
 
-// --- Symptom Catalog & Triage Min-Heap ---
-int getSymptomCount(void);
-void printSymptomMenu(void);
-const SymptomInfo* getSymptomByChoice(int choice);
-
-TriageQueue* initTriageQueue(int capacity);
-int enqueueTriage(TriageQueue *tq, Patient *p);
-Patient* treatNextPatient(TriageQueue *tq);
-int markPatientAttended(TriageQueue *tq, Patient *p);
-int escalatePatientPriority(TriageQueue *tq, int patient_id, Priority new_priority);
-int removeFromTriageById(TriageQueue *tq, int patient_id);
-int getQueuePosition(const TriageQueue *tq, int patient_id);
-Patient** getOrderedWaitingList(const TriageQueue *tq, int *count_out);
-void displayWaitingQueue(const TriageQueue *tq);
-void freeTriageQueue(TriageQueue *tq);
+// File Save & Load
+int savePatients(const Patient *head, const char *filename);
+int loadPatients(Patient **head, const char *filename, int *max_id, long *max_arrival);
 
 #endif
